@@ -1,0 +1,415 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Learner account profile, gamification stats, preferences, and role metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "username": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "interfaceLanguage": { "type": "string", "enum": ["en", "bn", "hi"] },
+        "selectedCourseId": { "type": "string" },
+        "skillLevel": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "xp": { "type": "integer" },
+        "weeklyXp": { "type": "integer" },
+        "gems": { "type": "integer" },
+        "hearts": { "type": "integer" },
+        "maxHearts": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "streakFreezes": { "type": "integer" },
+        "lastActiveDate": { "type": "string" },
+        "activeDates": { "type": "array" },
+        "dailyGoalXp": { "type": "integer" },
+        "dailyXpEarned": { "type": "integer" },
+        "lessonsCompletedCount": { "type": "integer" },
+        "questionsSolvedCount": { "type": "integer" },
+        "debugSolvedCount": { "type": "integer" },
+        "perfectLessonsCount": { "type": "integer" },
+        "earnedBadges": { "type": "array" },
+        "leagueTier": { "type": "string", "enum": ["Bronze", "Silver", "Gold", "Sapphire", "Ruby", "Diamond", "Champion"] },
+        "isPublicLeaderboard": { "type": "boolean" },
+        "notificationsEnabled": { "type": "boolean" },
+        "dailyReminderEnabled": { "type": "boolean" },
+        "streakReminderEnabled": { "type": "boolean" },
+        "darkModePreference": { "type": "string", "enum": ["system", "light", "dark"] },
+        "isSuspended": { "type": "boolean" },
+        "role": { "type": "string", "enum": ["learner", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "username", "interfaceLanguage", "xp", "gems", "hearts", "streakDays", "role", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII leaderboard projection for weekly leagues.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "username": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "weeklyXp": { "type": "integer" },
+        "totalXp": { "type": "integer" },
+        "leagueTier": { "type": "string", "enum": ["Bronze", "Silver", "Gold", "Sapphire", "Ruby", "Diamond", "Champion"] },
+        "streakDays": { "type": "integer" },
+        "isPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "username", "weeklyXp", "totalXp", "leagueTier", "isPublic", "updatedAt"]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Completion and score record for a specific lesson.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "unitId": { "type": "string" },
+        "lessonId": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "bestScore": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "attempts": { "type": "integer" },
+        "isPerfect": { "type": "boolean" },
+        "completedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "courseId", "lessonId", "completed", "bestScore", "xpEarned", "updatedAt"]
+    },
+    "XpTransaction": {
+      "title": "XpTransaction",
+      "description": "Append-only ledger of XP and Gem events.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string" },
+        "xpDelta": { "type": "integer" },
+        "gemsDelta": { "type": "integer" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "type", "xpDelta", "gemsDelta", "description", "createdAt"]
+    },
+    "SavedSnippet": {
+      "title": "SavedSnippet",
+      "description": "Code snippet saved by the user in the Code Playground.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "language": { "type": "string" },
+        "code": { "type": "string" },
+        "lastOutput": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "language", "code", "createdAt", "updatedAt"]
+    },
+    "CertificateRecord": {
+      "title": "CertificateRecord",
+      "description": "Issued course completion certificate.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "completionDate": { "type": "string" },
+        "verificationCode": { "type": "string" },
+        "isVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "studentName", "courseId", "courseTitle", "completionDate", "verificationCode", "isVerified", "createdAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "In-app notification item for achievements, streaks, leagues, and announcements.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "title", "body", "category", "isRead", "createdAt"]
+    },
+    "MissionProgress": {
+      "title": "MissionProgress",
+      "description": "Daily and weekly mission counters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "lessonsToday": { "type": "integer" },
+        "xpToday": { "type": "integer" },
+        "questionsToday": { "type": "integer" },
+        "debugToday": { "type": "integer" },
+        "claimedMissionIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "dateKey", "lessonsToday", "xpToday", "questionsToday", "debugToday", "updatedAt"]
+    },
+    "CustomCourse": {
+      "title": "CustomCourse",
+      "description": "Admin-managed programming course definition.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "level": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "languageKey": { "type": "string" },
+        "isPublished": { "type": "boolean" },
+        "orderIndex": { "type": "integer" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "title", "level", "languageKey", "isPublished", "createdAt", "updatedAt"]
+    },
+    "CustomLesson": {
+      "title": "CustomLesson",
+      "description": "Admin-managed lesson and exercises inside a course.",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string" },
+        "unitTitle": { "type": "string" },
+        "title": { "type": "string" },
+        "intro": { "type": "string" },
+        "explanation": { "type": "string" },
+        "codeExample": { "type": "string" },
+        "expectedOutput": { "type": "string" },
+        "xpReward": { "type": "integer" },
+        "orderIndex": { "type": "integer" },
+        "isBoss": { "type": "boolean" },
+        "questions": { "type": "array" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["courseId", "unitTitle", "title", "xpReward", "isPublished", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Admin-published announcement or weekly challenge banner.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "badgeLabel": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "isActive", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized admin UID registry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "AiGeneratedLesson": {
+      "title": "AiGeneratedLesson",
+      "description": "AI-generated infinite programming lesson stored per user and linked to a course.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "lessonId": { "type": "string" },
+        "courseId": { "type": "string" },
+        "title": { "type": "string" },
+        "topicTag": { "type": "string" },
+        "difficultyLevel": { "type": "string", "enum": ["beginner", "intermediate", "advanced", "expert"] },
+        "languageCode": { "type": "string", "enum": ["en", "bn", "hi"] },
+        "intro": { "type": "string" },
+        "explanation": { "type": "string" },
+        "lineByLineBreakdown": { "type": "array" },
+        "codeExample": { "type": "string" },
+        "expectedOutput": { "type": "string" },
+        "questions": { "type": "array" },
+        "orderIndex": { "type": "integer" },
+        "xpReward": { "type": "integer" },
+        "gemsReward": { "type": "integer" },
+        "modelUsed": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "lessonId", "courseId", "title", "topicTag", "difficultyLevel", "languageCode", "intro", "explanation", "lineByLineBreakdown", "codeExample", "expectedOutput", "questions", "orderIndex", "xpReward", "gemsReward", "modelUsed", "createdAt"]
+    },
+    "AiChatMessage": {
+      "title": "AiChatMessage",
+      "description": "Persisted AI Coding Assistant conversation message.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "courseId": { "type": "string" },
+        "languageCode": { "type": "string", "enum": ["en", "bn", "hi"] },
+        "messageText": { "type": "string" },
+        "codeSnippet": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "role", "courseId", "languageCode", "messageText", "codeSnippet", "modelUsed", "createdAt"]
+    },
+    "AiDailyUsage": {
+      "title": "AiDailyUsage",
+      "description": "Per-user daily AI quota counters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "lessonsGeneratedToday": { "type": "integer" },
+        "quizzesGeneratedToday": { "type": "integer" },
+        "chatMessagesToday": { "type": "integer" },
+        "debugRequestsToday": { "type": "integer" },
+        "totalCallsToday": { "type": "integer" },
+        "lastModelUsed": { "type": "string" },
+        "lastError": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "dateKey", "lessonsGeneratedToday", "quizzesGeneratedToday", "chatMessagesToday", "debugRequestsToday", "totalCallsToday", "lastModelUsed", "lastError", "updatedAt"]
+    },
+    "LearningAnalytics": {
+      "title": "LearningAnalytics",
+      "description": "Smart Learning tracker recording weak topics, mastered topics, accuracy, and pace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "weakTopics": { "type": "array" },
+        "masteredTopics": { "type": "array" },
+        "coveredLessonTitles": { "type": "array" },
+        "totalAttempts": { "type": "integer" },
+        "totalCorrect": { "type": "integer" },
+        "totalWrong": { "type": "integer" },
+        "averageAccuracyPct": { "type": "integer" },
+        "learningPace": { "type": "string", "enum": ["needs_review", "steady", "accelerated"] },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "weakTopics", "masteredTopics", "coveredLessonTitles", "totalAttempts", "totalCorrect", "totalWrong", "averageAccuracyPct", "learningPace", "updatedAt"]
+    },
+    "AiGlobalSettings": {
+      "title": "AiGlobalSettings",
+      "description": "Admin-controlled AI provider, model, and generation rate limits.",
+      "type": "object",
+      "properties": {
+        "aiProvider": { "type": "string" },
+        "defaultModel": { "type": "string" },
+        "aiEnabled": { "type": "boolean" },
+        "dailyLessonLimitPerUser": { "type": "integer" },
+        "dailyChatLimitPerUser": { "type": "integer" },
+        "dailyQuizLimitPerUser": { "type": "integer" },
+        "adaptiveDifficultyEnabled": { "type": "boolean" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["aiProvider", "defaultModel", "aiEnabled", "dailyLessonLimitPerUser", "dailyChatLimitPerUser", "dailyQuizLimitPerUser", "adaptiveDifficultyEnabled", "updatedBy", "updatedAt"]
+    },
+    "AiUsageLog": {
+      "title": "AiUsageLog",
+      "description": "AI API telemetry log entry for monitoring usage, latency, and errors.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "feature": { "type": "string", "enum": ["lesson_gen", "quiz_gen", "chat", "explain_line", "debug_code", "connection_test"] },
+        "modelUsed": { "type": "string" },
+        "courseId": { "type": "string" },
+        "languageCode": { "type": "string", "enum": ["en", "bn", "hi"] },
+        "success": { "type": "boolean" },
+        "latencyMs": { "type": "integer" },
+        "estimatedTokens": { "type": "integer" },
+        "errorMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "feature", "modelUsed", "courseId", "languageCode", "success", "latencyMs", "estimatedTokens", "errorMessage", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated learner profile and gamification state."
+    },
+    "/users/{userId}/progress/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "Completed lesson progress for a learner."
+    },
+    "/users/{userId}/xp_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/XpTransaction" },
+      "description": "Append-only XP and Gem history."
+    },
+    "/users/{userId}/saved_code/{snippetId}": {
+      "schema": { "$ref": "#/entities/SavedSnippet" },
+      "description": "Saved Playground code snippets."
+    },
+    "/users/{userId}/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/CertificateRecord" },
+      "description": "Learner's earned course certificates."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Learner's notification inbox."
+    },
+    "/users/{userId}/missions/{missionDate}": {
+      "schema": { "$ref": "#/entities/MissionProgress" },
+      "description": "Learner's daily mission progress."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII weekly league leaderboard entries."
+    },
+    "/public_certificates/{certId}": {
+      "schema": { "$ref": "#/entities/CertificateRecord" },
+      "description": "Publicly verifiable certificate lookup records (non-PII)."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/CustomCourse" },
+      "description": "Admin-managed courses."
+    },
+    "/courses/{courseId}/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/CustomLesson" },
+      "description": "Admin-managed lessons inside a course."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Platform announcements and weekly challenge info."
+    },
+    "/users/{userId}/ai_lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/AiGeneratedLesson" },
+      "description": "Learner's persistent AI-generated infinite programming lessons."
+    },
+    "/users/{userId}/chat_history/{messageId}": {
+      "schema": { "$ref": "#/entities/AiChatMessage" },
+      "description": "Learner's persistent AI Coding Assistant chat history."
+    },
+    "/users/{userId}/ai_usage/{dateKey}": {
+      "schema": { "$ref": "#/entities/AiDailyUsage" },
+      "description": "Learner's daily AI generation quota usage counters."
+    },
+    "/users/{userId}/learning_analytics/{docId}": {
+      "schema": { "$ref": "#/entities/LearningAnalytics" },
+      "description": "Smart Learning tracker summary storing weak topics, mistakes, and learning pace."
+    },
+    "/ai_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AiGlobalSettings" },
+      "description": "Admin-managed global AI model, provider, and rate limit configuration."
+    },
+    "/ai_usage_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AiUsageLog" },
+      "description": "AI API usage and error telemetry log."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role grants."
+    }
+  }
+}

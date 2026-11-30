@@ -1,0 +1,533 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'jionews0@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 30 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.interfaceLanguage in ['en', 'bn', 'hi'] &&
+             (!('selectedCourseId' in data) || (data.selectedCourseId is string && data.selectedCourseId.size() <= 64)) &&
+             (!('skillLevel' in data) || data.skillLevel in ['beginner', 'intermediate', 'advanced']) &&
+             data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+             (!('weeklyXp' in data) || (data.weeklyXp is int && data.weeklyXp >= 0 && data.weeklyXp <= 1000000)) &&
+             data.gems is int && data.gems >= 0 && data.gems <= 1000000 &&
+             data.hearts is int && data.hearts >= 0 && data.hearts <= 5 &&
+             (!('maxHearts' in data) || (data.maxHearts is int && data.maxHearts >= 1 && data.maxHearts <= 5)) &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             (!('streakFreezes' in data) || (data.streakFreezes is int && data.streakFreezes >= 0 && data.streakFreezes <= 50)) &&
+             (!('lastActiveDate' in data) || (data.lastActiveDate is string && data.lastActiveDate.size() <= 20)) &&
+             (!('activeDates' in data) || (data.activeDates is list && data.activeDates.size() <= 366 && (data.activeDates.size() == 0 || data.activeDates[0] is string))) &&
+             (!('dailyGoalXp' in data) || (data.dailyGoalXp is int && data.dailyGoalXp >= 10 && data.dailyGoalXp <= 500)) &&
+             (!('dailyXpEarned' in data) || (data.dailyXpEarned is int && data.dailyXpEarned >= 0 && data.dailyXpEarned <= 100000)) &&
+             (!('lessonsCompletedCount' in data) || (data.lessonsCompletedCount is int && data.lessonsCompletedCount >= 0)) &&
+             (!('questionsSolvedCount' in data) || (data.questionsSolvedCount is int && data.questionsSolvedCount >= 0)) &&
+             (!('debugSolvedCount' in data) || (data.debugSolvedCount is int && data.debugSolvedCount >= 0)) &&
+             (!('perfectLessonsCount' in data) || (data.perfectLessonsCount is int && data.perfectLessonsCount >= 0)) &&
+             (!('earnedBadges' in data) || (data.earnedBadges is list && data.earnedBadges.size() <= 50 && (data.earnedBadges.size() == 0 || data.earnedBadges[0] is string))) &&
+             (!('leagueTier' in data) || data.leagueTier in ['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby', 'Diamond', 'Champion']) &&
+             (!('isPublicLeaderboard' in data) || data.isPublicLeaderboard is bool) &&
+             (!('notificationsEnabled' in data) || data.notificationsEnabled is bool) &&
+             (!('dailyReminderEnabled' in data) || data.dailyReminderEnabled is bool) &&
+             (!('streakReminderEnabled' in data) || data.streakReminderEnabled is bool) &&
+             (!('darkModePreference' in data) || data.darkModePreference in ['system', 'light', 'dark']) &&
+             (!('isSuspended' in data) || data.isSuspended is bool) &&
+             data.role in ['learner', 'admin'];
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.username is string && data.username.size() >= 3 && data.username.size() <= 30 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.weeklyXp is int && data.weeklyXp >= 0 && data.weeklyXp <= 1000000 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+             data.leagueTier in ['Bronze', 'Silver', 'Gold', 'Sapphire', 'Ruby', 'Diamond', 'Champion'] &&
+             (!('streakDays' in data) || (data.streakDays is int && data.streakDays >= 0)) &&
+             data.isPublic is bool;
+    }
+
+    function isValidLessonProgress(data, userId, lessonId) {
+      return data.userId is string && data.userId == userId &&
+             data.courseId is string && data.courseId.size() >= 1 && data.courseId.size() <= 64 &&
+             (!('unitId' in data) || (data.unitId is string && data.unitId.size() <= 64)) &&
+             data.lessonId is string && data.lessonId == lessonId &&
+             data.completed is bool &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100 &&
+             (!('totalQuestions' in data) || (data.totalQuestions is int && data.totalQuestions >= 0 && data.totalQuestions <= 100)) &&
+             data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 1000 &&
+             (!('attempts' in data) || (data.attempts is int && data.attempts >= 1 && data.attempts <= 10000)) &&
+             (!('isPerfect' in data) || data.isPerfect is bool);
+    }
+
+    function isValidXpTransaction(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.type is string && data.type.size() >= 1 && data.type.size() <= 40 &&
+             data.xpDelta is int && data.xpDelta >= -10000 && data.xpDelta <= 10000 &&
+             data.gemsDelta is int && data.gemsDelta >= -10000 && data.gemsDelta <= 10000 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 200;
+    }
+
+    function isValidSavedSnippet(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.language is string && data.language.size() >= 1 && data.language.size() <= 30 &&
+             data.code is string && data.code.size() <= 20000 &&
+             (!('lastOutput' in data) || (data.lastOutput is string && data.lastOutput.size() <= 10000));
+    }
+
+    function isValidCertificate(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100 &&
+             data.courseId is string && data.courseId.size() >= 1 && data.courseId.size() <= 64 &&
+             data.courseTitle is string && data.courseTitle.size() >= 1 && data.courseTitle.size() <= 120 &&
+             data.completionDate is string && data.completionDate.size() >= 4 && data.completionDate.size() <= 30 &&
+             data.verificationCode is string && data.verificationCode.size() >= 6 && data.verificationCode.size() <= 64 &&
+             data.isVerified is bool;
+    }
+
+    function isValidNotification(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 400 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.isRead is bool;
+    }
+
+    function isValidMissionProgress(data, userId, dateKey) {
+      return data.userId is string && data.userId == userId &&
+             data.dateKey is string && data.dateKey == dateKey &&
+             data.lessonsToday is int && data.lessonsToday >= 0 && data.lessonsToday <= 500 &&
+             data.xpToday is int && data.xpToday >= 0 && data.xpToday <= 100000 &&
+             data.questionsToday is int && data.questionsToday >= 0 && data.questionsToday <= 2000 &&
+             data.debugToday is int && data.debugToday >= 0 && data.debugToday <= 500 &&
+             (!('claimedMissionIds' in data) || (data.claimedMissionIds is list && data.claimedMissionIds.size() <= 30 && (data.claimedMissionIds.size() == 0 || data.claimedMissionIds[0] is string)));
+    }
+
+    function isValidCourse(data, courseId) {
+      return data.courseId is string && data.courseId == courseId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 200)) &&
+             data.level in ['beginner', 'intermediate', 'advanced'] &&
+             data.languageKey is string && data.languageKey.size() >= 1 && data.languageKey.size() <= 40 &&
+             data.isPublished is bool &&
+             (!('orderIndex' in data) || (data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 1000));
+    }
+
+    function isValidLesson(data, courseId) {
+      return data.courseId is string && data.courseId == courseId &&
+             data.unitTitle is string && data.unitTitle.size() >= 1 && data.unitTitle.size() <= 100 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             (!('intro' in data) || (data.intro is string && data.intro.size() <= 1000)) &&
+             (!('explanation' in data) || (data.explanation is string && data.explanation.size() <= 3000)) &&
+             (!('codeExample' in data) || (data.codeExample is string && data.codeExample.size() <= 4000)) &&
+             (!('expectedOutput' in data) || (data.expectedOutput is string && data.expectedOutput.size() <= 1000)) &&
+             data.xpReward is int && data.xpReward >= 5 && data.xpReward <= 500 &&
+             (!('orderIndex' in data) || (data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 1000)) &&
+             (!('isBoss' in data) || data.isBoss is bool) &&
+             (!('questions' in data) || (data.questions is list && data.questions.size() <= 30)) &&
+             data.isPublished is bool;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+             (!('badgeLabel' in data) || (data.badgeLabel is string && data.badgeLabel.size() <= 40)) &&
+             data.isActive is bool;
+    }
+
+    function isValidAiLesson(data, userId, lessonId) {
+      return data.userId is string && data.userId == userId &&
+             data.lessonId is string && data.lessonId == lessonId && data.lessonId.size() <= 128 &&
+             data.courseId is string && data.courseId.size() >= 1 && data.courseId.size() <= 64 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.topicTag is string && data.topicTag.size() >= 1 && data.topicTag.size() <= 100 &&
+             data.difficultyLevel in ['beginner', 'intermediate', 'advanced', 'expert'] &&
+             data.languageCode in ['en', 'bn', 'hi'] &&
+             data.intro is string && data.intro.size() <= 2000 &&
+             data.explanation is string && data.explanation.size() <= 8000 &&
+             data.lineByLineBreakdown is list && data.lineByLineBreakdown.size() <= 50 &&
+             data.codeExample is string && data.codeExample.size() <= 8000 &&
+             data.expectedOutput is string && data.expectedOutput.size() <= 2000 &&
+             data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 15 &&
+             data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 100000 &&
+             data.xpReward is int && data.xpReward >= 5 && data.xpReward <= 500 &&
+             data.gemsReward is int && data.gemsReward >= 1 && data.gemsReward <= 100 &&
+             data.modelUsed is string && data.modelUsed.size() <= 64;
+    }
+
+    function isValidAiChatMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.role in ['user', 'assistant'] &&
+             data.courseId is string && data.courseId.size() <= 64 &&
+             data.languageCode in ['en', 'bn', 'hi'] &&
+             data.messageText is string && data.messageText.size() >= 1 && data.messageText.size() <= 15000 &&
+             data.codeSnippet is string && data.codeSnippet.size() <= 10000 &&
+             data.modelUsed is string && data.modelUsed.size() <= 64;
+    }
+
+    function isValidAiDailyUsage(data, userId, dateKey) {
+      return data.userId is string && data.userId == userId &&
+             data.dateKey is string && data.dateKey == dateKey && data.dateKey.size() <= 20 &&
+             data.lessonsGeneratedToday is int && data.lessonsGeneratedToday >= 0 && data.lessonsGeneratedToday <= 1000 &&
+             data.quizzesGeneratedToday is int && data.quizzesGeneratedToday >= 0 && data.quizzesGeneratedToday <= 1000 &&
+             data.chatMessagesToday is int && data.chatMessagesToday >= 0 && data.chatMessagesToday <= 5000 &&
+             data.debugRequestsToday is int && data.debugRequestsToday >= 0 && data.debugRequestsToday <= 5000 &&
+             data.totalCallsToday is int && data.totalCallsToday >= 0 && data.totalCallsToday <= 10000 &&
+             data.lastModelUsed is string && data.lastModelUsed.size() <= 64 &&
+             data.lastError is string && data.lastError.size() <= 500;
+    }
+
+    function isValidLearningAnalytics(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.weakTopics is list && data.weakTopics.size() <= 40 && (data.weakTopics.size() == 0 || data.weakTopics[0] is string) &&
+             data.masteredTopics is list && data.masteredTopics.size() <= 100 && (data.masteredTopics.size() == 0 || data.masteredTopics[0] is string) &&
+             data.coveredLessonTitles is list && data.coveredLessonTitles.size() <= 200 && (data.coveredLessonTitles.size() == 0 || data.coveredLessonTitles[0] is string) &&
+             data.totalAttempts is int && data.totalAttempts >= 0 && data.totalAttempts <= 100000 &&
+             data.totalCorrect is int && data.totalCorrect >= 0 && data.totalCorrect <= 500000 &&
+             data.totalWrong is int && data.totalWrong >= 0 && data.totalWrong <= 500000 &&
+             data.averageAccuracyPct is int && data.averageAccuracyPct >= 0 && data.averageAccuracyPct <= 100 &&
+             data.learningPace in ['needs_review', 'steady', 'accelerated'];
+    }
+
+    function isValidAiSettings(data) {
+      return data.aiProvider is string && data.aiProvider in ['firebase_ai_logic_gemini'] &&
+             data.defaultModel is string && data.defaultModel in ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-argon'] &&
+             data.aiEnabled is bool &&
+             data.dailyLessonLimitPerUser is int && data.dailyLessonLimitPerUser >= 1 && data.dailyLessonLimitPerUser <= 500 &&
+             data.dailyChatLimitPerUser is int && data.dailyChatLimitPerUser >= 1 && data.dailyChatLimitPerUser <= 1000 &&
+             data.dailyQuizLimitPerUser is int && data.dailyQuizLimitPerUser >= 1 && data.dailyQuizLimitPerUser <= 500 &&
+             data.adaptiveDifficultyEnabled is bool &&
+             data.updatedBy is string && data.updatedBy.size() <= 128;
+    }
+
+    function isValidAiUsageLog(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.feature in ['lesson_gen', 'quiz_gen', 'chat', 'explain_line', 'debug_code', 'connection_test'] &&
+             data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 64 &&
+             data.courseId is string && data.courseId.size() <= 64 &&
+             data.languageCode in ['en', 'bn', 'hi'] &&
+             data.success is bool &&
+             data.latencyMs is int && data.latencyMs >= 0 && data.latencyMs <= 120000 &&
+             data.estimatedTokens is int && data.estimatedTokens >= 0 && data.estimatedTokens <= 100000 &&
+             data.errorMessage is string && data.errorMessage.size() <= 500;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User Profiles (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'username', 'interfaceLanguage', 'xp', 'gems', 'hearts', 'streakDays', 'role', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().role == 'learner' &&
+                       (!('isSuspended' in incoming()) || incoming().isSuspended == false) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) && (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           existing().isSuspended == false &&
+                           incoming().role == existing().role &&
+                           incoming().isSuspended == existing().isSuspended &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName', 'username', 'photoUrl', 'interfaceLanguage',
+                             'selectedCourseId', 'skillLevel', 'xp', 'weeklyXp', 'gems',
+                             'hearts', 'streakDays', 'streakFreezes', 'lastActiveDate',
+                             'activeDates', 'dailyGoalXp', 'dailyXpEarned',
+                             'lessonsCompletedCount', 'questionsSolvedCount', 'debugSolvedCount',
+                             'perfectLessonsCount', 'earnedBadges', 'leagueTier',
+                             'isPublicLeaderboard', 'notificationsEnabled',
+                             'dailyReminderEnabled', 'streakReminderEnabled',
+                             'darkModePreference', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Subcollection: Lesson Progress
+      match /progress/{lessonId} {
+        allow get: if isValidId(lessonId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(lessonId) && isOwner(userId) &&
+                         isValidLessonProgress(incoming(), userId, lessonId) &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow update: if isValidId(lessonId) && isOwner(userId) &&
+                         isValidLessonProgress(incoming(), userId, lessonId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().lessonId == existing().lessonId &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow delete: if isValidId(lessonId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: Append-only XP Transactions
+      match /xp_transactions/{txId} {
+        allow get: if isValidId(txId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(txId) && isOwner(userId) &&
+                         isValidXpTransaction(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+
+      // Subcollection: Saved Code Snippets
+      match /saved_code/{snippetId} {
+        allow get: if isValidId(snippetId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(snippetId) && isOwner(userId) &&
+                         isValidSavedSnippet(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow update: if isValidId(snippetId) && isOwner(userId) &&
+                         isValidSavedSnippet(incoming(), userId) &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'language', 'code', 'lastOutput', 'updatedAt']);
+        allow delete: if isValidId(snippetId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: Certificates
+      match /certificates/{certId} {
+        allow get: if isValidId(certId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(certId) && isOwner(userId) &&
+                         isValidCertificate(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if isAdmin();
+        allow delete: if isAdmin();
+      }
+
+      // Subcollection: Notifications
+      match /notifications/{notifId} {
+        allow get: if isValidId(notifId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(notifId) && (isOwner(userId) || isAdmin()) &&
+                         isValidNotification(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if isValidId(notifId) && isOwner(userId) &&
+                         isValidNotification(incoming(), userId) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+        allow delete: if isValidId(notifId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: Daily Missions
+      match /missions/{dateKey} {
+        allow get: if isValidId(dateKey) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(dateKey) && isOwner(userId) &&
+                         isValidMissionProgress(incoming(), userId, dateKey) &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow update: if isValidId(dateKey) && isOwner(userId) &&
+                         isValidMissionProgress(incoming(), userId, dateKey) &&
+                         incoming().userId == existing().userId &&
+                         incoming().dateKey == existing().dateKey &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow delete: if isAdmin();
+      }
+
+      // Subcollection: AI-Generated Infinite Lessons
+      match /ai_lessons/{lessonId} {
+        allow get: if isValidId(lessonId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(lessonId) && isOwner(userId) &&
+                         isValidAiLesson(incoming(), userId, lessonId) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if isValidId(lessonId) && isOwner(userId) &&
+                         isValidAiLesson(incoming(), userId, lessonId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().lessonId == existing().lessonId &&
+                         incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(lessonId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: Persistent AI Chat History
+      match /chat_history/{messageId} {
+        allow get: if isValidId(messageId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(messageId) && isOwner(userId) &&
+                         isValidAiChatMessage(incoming(), userId) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if false;
+        allow delete: if isValidId(messageId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Subcollection: Per-User Daily AI Quota Tracking
+      match /ai_usage/{dateKey} {
+        allow get: if isValidId(dateKey) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(dateKey) && isOwner(userId) &&
+                         isValidAiDailyUsage(incoming(), userId, dateKey) &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow update: if isValidId(dateKey) && isOwner(userId) &&
+                         isValidAiDailyUsage(incoming(), userId, dateKey) &&
+                         incoming().userId == existing().userId &&
+                         incoming().dateKey == existing().dateKey &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow delete: if isAdmin();
+      }
+
+      // Subcollection: Smart Learning Analytics
+      match /learning_analytics/{docId} {
+        allow get: if isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(docId) && isOwner(userId) &&
+                         isValidLearningAnalytics(incoming(), userId) &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow update: if isValidId(docId) && isOwner(userId) &&
+                         isValidLearningAnalytics(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow delete: if isAdmin();
+      }
+    }
+
+    // 2. Public Non-PII Leaderboard Projection
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (isOwner(userId) || existing().isPublic == true || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublic == true || existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       isValidLeaderboardEntry(incoming(), userId) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isValidId(userId) && isSignedIn() &&
+                       isValidLeaderboardEntry(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (isOwner(userId) || isAdmin());
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 3. Public Certificate Verification Lookup (Non-PII)
+    match /public_certificates/{certId} {
+      allow get: if isValidId(certId) && isSignedIn() && existing().isVerified == true;
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(certId) && isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       isValidCertificate(incoming(), request.auth.uid) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update, delete: if isAdmin();
+    }
+
+    // 4. Admin-Managed Courses & Lessons
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId) && isSignedIn() && (existing().isPublished == true || isAdmin());
+      allow list: if isSignedIn() && (existing().isPublished == true || isAdmin());
+      allow create: if isValidId(courseId) && isAdmin() &&
+                       isValidCourse(incoming(), courseId) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow update: if isValidId(courseId) && isAdmin() &&
+                       isValidCourse(incoming(), courseId) &&
+                       isValidTimestamp(incoming().updatedAt);
+      allow delete: if isValidId(courseId) && isAdmin();
+
+      match /lessons/{lessonId} {
+        allow get: if isValidId(lessonId) && isSignedIn() && (existing().isPublished == true || isAdmin());
+        allow list: if isSignedIn() && (existing().isPublished == true || isAdmin());
+        allow create: if isValidId(lessonId) && isAdmin() &&
+                         isValidLesson(incoming(), courseId) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow update: if isValidId(lessonId) && isAdmin() &&
+                         isValidLesson(incoming(), courseId) &&
+                         isValidTimestamp(incoming().updatedAt);
+        allow delete: if isValidId(lessonId) && isAdmin();
+      }
+    }
+
+    // 5. Announcements & Weekly Challenge Banners
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isSignedIn() && (existing().isActive == true || isAdmin());
+      allow list: if isSignedIn() && (existing().isActive == true || isAdmin());
+      allow create: if isValidId(announcementId) && isAdmin() &&
+                       isValidAnnouncement(incoming()) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if isValidId(announcementId) && isAdmin() && isValidAnnouncement(incoming());
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // 6. Admin-Controlled AI Settings
+    match /ai_settings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(settingId) && isAdmin() &&
+                               isValidAiSettings(incoming()) &&
+                               isValidTimestamp(incoming().updatedAt);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // 7. AI API Telemetry Logs
+    match /ai_usage_logs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId) && isSignedIn() &&
+                       isValidAiUsageLog(incoming()) &&
+                       isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // 8. Admins Registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

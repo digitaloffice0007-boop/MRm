@@ -1,0 +1,8 @@
+{
+  "name": "Remix CodeLingo",
+  "description": "Gamified coding learning platform with structured learning paths, interactive coding exercises, real code playground, leagues, and certificates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
